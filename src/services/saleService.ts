@@ -164,7 +164,7 @@ export const getSalesByDateRange = async (startDate: string, endDate: string): P
 };
 
 // Get sales by product id
-export const getSalesByProduct = async (id: string): Promise<any> => {
+export const getSalesByProduct = async (id: string): Promise<Sale[]> => {
   try {
     const salesQuery = query(
         collection(db, 'sales'),
@@ -173,19 +173,18 @@ export const getSalesByProduct = async (id: string): Promise<any> => {
 
     const querySnapshot = await getDocs(salesQuery);
 
-    const matchingSales: any = [];
+    const matchingSales: Sale[] = [];
     querySnapshot.forEach(docSnap => {
       const data = docSnap.data();
-      // Look for at least one line‐item whose productId matches
-      const hasThisProduct = data.products.some((lineItem: SaleItem) => lineItem.productId === id);
+      const hasThisProduct = data.products?.some((lineItem: SaleItem) => lineItem.productId === id);
       if (hasThisProduct) {
-        matchingSales.push({ id: docSnap.id, ...data });
+        matchingSales.push({ id: docSnap.id, ...data } as Sale);
       }
     });
-    return matchingSales.length > 0 ? matchingSales[0] : null;
 
+    return matchingSales;
   } catch (error) {
-    console.error('Error getting sales by date range:', error);
+    console.error('Error getting sales by product:', error);
     throw error;
   }
 };

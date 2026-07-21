@@ -19,6 +19,7 @@ interface SaleFormValues {
   items: {
     productId: string;
     quantity: number;
+    price: number;
   }[];
   paymentMode: 'Cash' | 'Debit' | 'UPI';
   customerId?: string | any;
@@ -37,6 +38,11 @@ const validationSchema = Yup.object().shape({
         .required('Quantity is required')
         .min(0.01, 'Minimum quantity is 0.01')
         .test('is-decimal', 'Quantity can\'t have more than 2 decimal places', 
+          (value) => !value || Number.isInteger(value * 100)),
+      price: Yup.number()
+        .required('Price is required')
+        .min(0, 'Price must be positive')
+        .test('is-decimal', 'Amount can\'t have more than 2 decimal places',
           (value) => !value || Number.isInteger(value * 100)),
     })
   ),
@@ -85,9 +91,8 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
 
   const calculateTotal = (items: SaleFormValues['items']) => {
     return items.reduce((total, item) => {
-      const product = selectedProducts[item.productId];
-      if (product && item.quantity) {
-        return total + (product.price * item.quantity);
+      if (item.productId && item.quantity && item.price >= 0) {
+        return total + (item.price * item.quantity);
       }
       return total;
     }, 0);
@@ -125,7 +130,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
         .filter(item => item.productId && item.quantity > 0)
         .map(item => {
           const product = selectedProducts[item.productId];
-          const price = product.price;
+          const price = item.price;
           return {
             productId: item.productId,
             productName: product.title,
@@ -177,6 +182,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
     items: sale.products.map(item => ({
       productId: item.productId,
       quantity: item.quantity,
+      price: item.price,
     })),
     paymentMode: sale.paymentMode,
     customerId: sale.customerId,
@@ -192,7 +198,6 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
       <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <div
           className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
-          onClick={() => onClose()}
         ></div>
 
         <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">
@@ -328,10 +333,21 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
                             {values.items.map((_, index) => (
                               <div key={index} className="flex items-start gap-2 mb-3">
                                 <div className="flex-1 min-w-0">
+                                  {index === 0 && (
+                                    <label className="block text-xs text-gray-500 mb-1">
+                                      Product
+                                    </label>
+                                  )}
                                   <Field
                                     as="select"
                                     name={`items.${index}.productId`}
                                     className="block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+                                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                                      const productId = e.target.value;
+                                      setFieldValue(`items.${index}.productId`, productId);
+                                      const product = selectedProducts[productId];
+                                      setFieldValue(`items.${index}.price`, product?.price ?? 0);
+                                    }}
                                   >
                                     <option value="">Select a product</option>
                                     {products.map(product => (
@@ -346,6 +362,11 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
                                 </div>
 
                                 <div className="w-20 shrink-0">
+                                  {index === 0 && (
+                                    <label className="block text-xs text-gray-500 mb-1">
+                                      Qty
+                                    </label>
+                                  )}
                                   <Field
                                     type="number"
                                     name={`items.${index}.quantity`}
@@ -359,10 +380,29 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
                                   )}
                                 </div>
 
+                                <div className="w-24 shrink-0">
+                                  {index === 0 && (
+                                    <label className="block text-xs text-gray-500 mb-1">
+                                      Price
+                                    </label>
+                                  )}
+                                  <Field
+                                    type="number"
+                                    name={`items.${index}.price`}
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="Price"
+                                    className="block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+                                  />
+                                  {errors.items?.[index]?.price && touched.items?.[index]?.price && (
+                                    <p className="mt-1 text-xs text-red-600">{errors.items[index]?.price}</p>
+                                  )}
+                                </div>
+
                                 <button
                                   type="button"
                                   onClick={() => remove(index)}
-                                  className="shrink-0 h-[38px] flex items-center text-red-500 hover:text-red-700 disabled:opacity-50"
+                                  className={`shrink-0 h-[38px] flex items-center text-red-500 hover:text-red-700 disabled:opacity-50 ${index === 0 ? 'mt-5' : ''}`}
                                   disabled={values.items.length === 1}
                                 >
                                   <Trash2 className="h-5 w-5" />
@@ -372,7 +412,7 @@ const SaleEditModal: React.FC<SaleEditModalProps> = ({ isOpen, onClose, sale }) 
                             
                             <button
                               type="button"
-                              onClick={() => push({ productId: '', quantity: 0 })}
+                              onClick={() => push({ productId: '', quantity: 0, price: 0 })}
                               className="inline-flex items-center px-3 py-1 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
                             >
                               <Plus className="h-4 w-4 mr-1" />
